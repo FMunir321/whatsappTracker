@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>WATracker</title>
+	<link rel="icon" href="favicon.svg" type="image/svg+xml">
+	<script src="theme.js"></script>
+	<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+	<!-- Icon sprite -->
+	<svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+		<defs>
+			<symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+			<symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+			<symbol id="i-rules" viewBox="0 0 24 24"><path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/></symbol>
+			<symbol id="i-groups" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+			<symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+			<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+			<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+			<symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+			<symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+			<symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></symbol>
+			<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+			<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></symbol>
+			<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+			<symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+			<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+			<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+			<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+			<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+			<symbol id="i-crown" viewBox="0 0 24 24"><path d="m2 6 4 11h12l4-11-6 5-4-7-4 7z"/><path d="M6 21h12"/></symbol>
+			<symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+			<symbol id="i-power" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/></symbol>
+			<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+			<symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 5 7 7-7 7"/></symbol>
+			<symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+			<symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+			<symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+			<symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+			<symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+			<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+			<symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4"/></symbol>
+			<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+			<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></symbol>
+			<symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+			<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+			<symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+			<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></symbol>
+			<symbol id="i-forward" viewBox="0 0 24 24"><path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/></symbol>
+			<symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+			<symbol id="i-filter" viewBox="0 0 24 24"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></symbol>
+			<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+			<symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></symbol>
+			<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+			<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+			<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+			<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+		</defs>
+	</svg>
+
+	<div class="app">
+		<!-- ============ SIDEBAR ============ -->
+		<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+			<div class="sidebar-head">
+				<a class="brand" href="#/dashboard" aria-label="WATracker home">
+					<span class="brand-mark"><svg viewBox="0 0 24 24"><path d="M5 9h10l-3-3m3 3-3 3M19 15H9l3 3m-3-3 3-3"/></svg></span>
+					<span class="brand-name">WATracker</span>
+				</a>
+				<button class="icon-btn sidebar-close" id="sidebar-close" type="button" aria-label="Close menu"><svg class="icon"><use href="#i-x"/></svg></button>
+			</div>
+			<nav class="nav">
+				<a class="nav-item" href="#/dashboard" data-page="dashboard"><svg class="icon"><use href="#i-dashboard"/></svg><span class="nav-label">Dashboard</span></a>
+				<a class="nav-item" href="#/connection" data-page="connection"><svg class="icon"><use href="#i-phone"/></svg><span class="nav-label">WhatsApp Connection</span><span class="nav-dot" id="nav-conn-dot"></span></a>
+				<a class="nav-item" href="#/rules" data-page="rules"><svg class="icon"><use href="#i-rules"/></svg><span class="nav-label">Forwarding Rules</span><span class="nav-count" id="nav-rules-count"></span></a>
+				<a class="nav-item" href="#/groups" data-page="groups"><svg class="icon"><use href="#i-groups"/></svg><span class="nav-label">Groups &amp; Communities</span></a>
+				<a class="nav-item" href="#/activity" data-page="activity"><svg class="icon"><use href="#i-activity"/></svg><span class="nav-label">Activity Logs</span></a>
+				<a class="nav-item" href="#/settings" data-page="settings"><svg class="icon"><use href="#i-settings"/></svg><span class="nav-label">Settings</span></a>
+			</nav>
+			<div class="sidebar-foot">
+				<a class="conn-card" href="#/connection" id="side-conn" title="WhatsApp connection">
+					<span class="status-dot" id="side-conn-dot"></span>
+					<span class="conn-card-text">
+						<span class="conn-card-title" id="side-conn-title">Connecting…</span>
+						<span class="conn-card-sub" id="side-conn-sub">WhatsApp</span>
+					</span>
+				</a>
+				<button class="nav-item collapse-btn" id="collapse-btn" type="button" aria-label="Collapse sidebar"><svg class="icon"><use href="#i-panel"/></svg><span class="nav-label">Collapse</span></button>
+			</div>
+		</aside>
+		<div class="scrim" id="scrim"></div>
+
+		<!-- ============ MAIN ============ -->
+		<div class="main">
+			<header class="topbar">
+				<button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Open menu"><svg class="icon"><use href="#i-menu"/></svg></button>
+				<div class="topbar-title">
+					<h1 id="page-title">Dashboard</h1>
+					<p id="page-sub" class="topbar-sub"></p>
+				</div>
+				<div class="topbar-actions">
+					<button class="btn btn-secondary btn-sm" id="pause-btn" type="button" title="Pause or resume all forwarding">
+						<svg class="icon"><use href="#i-pause"/></svg><span>Pause</span>
+					</button>
+					<button class="icon-btn" id="theme-btn" type="button" aria-label="Toggle dark mode" title="Toggle theme"><svg class="icon"><use href="#i-moon"/></svg></button>
+				</div>
+			</header>
+
+			<div class="banner hidden" id="paused-banner">
+				<svg class="icon"><use href="#i-pause"/></svg>
+				<span><b>Forwarding is paused.</b> New messages are logged but not sent.</span>
+				<button class="btn btn-sm btn-secondary" id="resume-btn" type="button">Resume</button>
+			</div>
+
+			<main class="content" id="content">
+				<!-- DASHBOARD -->
+				<section class="page" data-page="dashboard">
+					<div id="dash-alert"></div>
+					<div class="kpis" id="kpis"></div>
+					<div class="grid-main">
+						<div class="card">
+							<div class="card-head">
+								<div><h2>Recent activity</h2><p class="card-sub">Live feed of detected and forwarded messages</p></div>
+								<a class="btn btn-ghost btn-sm" href="#/activity">View all <svg class="icon"><use href="#i-chevron-right"/></svg></a>
+							</div>
+							<div id="dash-activity" class="feed"></div>
+						</div>
+						<div class="card">
+							<div class="card-head">
+								<div><h2>Forwarding rules</h2><p class="card-sub" id="dash-rules-sub"></p></div>
+								<a class="btn btn-ghost btn-sm" href="#/rules">Manage <svg class="icon"><use href="#i-chevron-right"/></svg></a>
+							</div>
+							<div id="dash-rules" class="mini-rules"></div>
+						</div>
+					</div>
+				</section>
+
+				<!-- CONNECTION -->
+				<section class="page" data-page="connection">
+					<div class="grid-conn">
+						<div class="card conn-hero" id="conn-hero"></div>
+						<div class="card qr-card" id="qr-card"></div>
+					</div>
+					<div class="card">
+						<div class="card-head"><div><h2>Session details</h2><p class="card-sub">Your login is stored only on this server and is never shown here</p></div></div>
+						<dl class="details" id="conn-details"></dl>
+					</div>
+				</section>
+
+				<!-- RULES -->
+				<section class="page" data-page="rules">
+					<div class="toolbar">
+						<label class="search"><svg class="icon"><use href="#i-search"/></svg><input id="rules-search" type="search" placeholder="Search rules or groups…" autocomplete="off"></label>
+						<div class="segmented" id="rules-status" role="radiogroup" aria-label="Filter by status">
+							<button type="button" data-value="all" class="active">All</button>
+							<button type="button" data-value="enabled">Enabled</button>
+							<button type="button" data-value="disabled">Disabled</button>
+						</div>
+						<div class="toolbar-spacer"></div>
+						<button class="btn btn-primary" id="new-rule" type="button"><svg class="icon"><use href="#i-plus"/></svg>Create rule</button>
+					</div>
+					<div id="rules-list" class="rule-list"></div>
+				</section>
+
+				<!-- GROUPS -->
+				<section class="page" data-page="groups">
+					<div class="toolbar">
+						<label class="search"><svg class="icon"><use href="#i-search"/></svg><input id="groups-search" type="search" placeholder="Search groups and communities…" autocomplete="off"></label>
+						<div class="segmented" id="groups-type" role="radiogroup" aria-label="Filter by type">
+							<button type="button" data-value="all" class="active">All</button>
+							<button type="button" data-value="groups">Groups</button>
+							<button type="button" data-value="communities">Communities</button>
+						</div>
+						<div class="toolbar-spacer"></div>
+						<button class="btn btn-secondary" id="refresh-groups" type="button"><svg class="icon"><use href="#i-refresh"/></svg>Refresh from WhatsApp</button>
+					</div>
+					<div class="card card-flush">
+						<div id="groups-list" class="group-list"></div>
+					</div>
+					<p class="muted small center" id="groups-foot"></p>
+				</section>
+
+				<!-- ACTIVITY -->
+				<section class="page" data-page="activity">
+					<div class="toolbar">
+						<label class="search"><svg class="icon"><use href="#i-search"/></svg><input id="log-search" type="search" placeholder="Search group, sender or details…" autocomplete="off"></label>
+						<select class="select" id="log-status" aria-label="Filter by status">
+							<option value="">All statuses</option>
+							<option value="forwarded">Forwarded</option>
+							<option value="failed">Failed</option>
+							<option value="filtered,skipped,duplicate,unsupported">Skipped</option>
+							<option value="message_detected">Detected</option>
+							<option value="forward_attempt">Attempts</option>
+							<option value="system">System</option>
+						</select>
+						<select class="select" id="log-rule" aria-label="Filter by rule"><option value="">All rules</option></select>
+						<div class="toolbar-spacer"></div>
+						<button class="btn btn-secondary" id="logs-refresh" type="button"><svg class="icon"><use href="#i-refresh"/></svg>Refresh</button>
+						<button class="btn btn-danger-ghost" id="clear-logs" type="button"><svg class="icon"><use href="#i-trash"/></svg>Clear</button>
+					</div>
+					<div class="card card-flush">
+						<div class="log-table" id="log-table"></div>
+					</div>
+					<div class="center"><button class="btn btn-secondary btn-sm hidden" id="logs-more" type="button">Load older entries</button></div>
+				</section>
+
+				<!-- SETTINGS -->
+				<section class="page" data-page="settings">
+					<form id="settings-form" class="settings" novalidate>
+						<div class="card">
+							<div class="card-head"><div><h2>Application</h2><p class="card-sub">Appearance of this dashboard (saved in this browser)</p></div></div>
+							<div class="setting">
+								<div class="setting-text"><b>Theme</b><span>Light is the default. "System" follows your device.</span></div>
+								<div class="segmented" id="theme-choice" role="radiogroup" aria-label="Theme">
+									<button type="button" data-value="light">Light</button>
+									<button type="button" data-value="dark">Dark</button>
+									<button type="button" data-value="system">System</button>
+								</div>
+							</div>
+							<div class="setting">
+								<div class="setting-text"><b>Compact sidebar</b><span>Show navigation icons only on large screens.</span></div>
+								<label class="switch"><input type="checkbox" id="compact-sidebar"><span></span></label>
+							</div>
+						</div>
+
+						<div class="card">
+							<div class="card-head"><div><h2>WhatsApp connection</h2><p class="card-sub">How the app maintains its link to WhatsApp</p></div><a class="btn btn-ghost btn-sm" href="#/connection">Connection page <svg class="icon"><use href="#i-chevron-right"/></svg></a></div>
+							<div class="setting">
+								<div class="setting-text"><b>Reconnect automatically</b><span>Retry with increasing delays after network drops or server restarts.</span></div>
+								<label class="switch"><input type="checkbox" name="autoReconnect"><span></span></label>
+							</div>
+							<div class="setting">
+								<div class="setting-text"><b>Appear online when connected</b><span>When on, your phone stops showing notifications while the app is connected. Applies after reconnecting.</span></div>
+								<label class="switch"><input type="checkbox" name="markOnlineOnConnect"><span></span></label>
+							</div>
+						</div>
+
+						<div class="card">
+							<div class="card-head"><div><h2>Message processing</h2><p class="card-sub">Applies to all forwarding rules</p></div></div>
+							<div class="setting">
+								<div class="setting-text"><b>Ignore messages older than</b><span>Prevents a flood of old messages after downtime. 0 = no limit.</span></div>
+								<div class="input-unit"><input class="input" type="number" name="maxMessageAgeMinutes" min="0" max="10080" required><span>min</span></div>
+							</div>
+							<div class="setting">
+								<div class="setting-text"><b>Delay between sends</b><span>Spacing between outgoing messages reduces the risk of WhatsApp flagging the account.</span></div>
+								<div class="input-unit"><input class="input" type="number" name="forwardDelayMs" min="0" max="60000" step="100" required><span>ms</span></div>
+							</div>
+							<div class="setting">
+								<div class="setting-text"><b>Duplicate-protection memory</b><span>How long processed message IDs are remembered.</span></div>
+								<div class="input-unit"><input class="input" type="number" name="dedupeRetentionDays" min="1" max="365" required><span>days</span></div>
+							</div>
+						</div>
+
+						<div class="card">
+							<div class="card-head"><div><h2>Logging</h2><p class="card-sub">Activity log in this dashboard and the server's console logs</p></div></div>
+							<div class="setting">
+								<div class="setting-text"><b>Keep activity log for</b><span>Older entries are deleted automatically.</span></div>
+								<div class="input-unit"><input class="input" type="number" name="logRetentionDays" min="1" max="365" required><span>days</span></div>
+							</div>
+							<div class="setting">
+								<div class="setting-text"><b>Server log level</b><span>Detail of the console / file logs. Use "debug" when troubleshooting.</span></div>
+								<select class="select" name="logLevel">
+									<option value="error">Error</option><option value="warn">Warning</option><option value="info">Info</option><option value="debug">Debug</option><option value="trace">Trace</option>
+								</select>
+							</div>
+							<div class="setting">
+								<div class="setting-text"><b>Clear activity log</b><span>Removes all entries. Duplicate protection is not affected.</span></div>
+								<button class="btn btn-danger-ghost btn-sm" type="button" id="settings-clear-logs"><svg class="icon"><use href="#i-trash"/></svg>Clear log</button>
+							</div>
+						</div>
+
+						<div class="card">
+							<div class="card-head"><div><h2>Security</h2><p class="card-sub">Read-only — configured in the server's <code>.env</code> file</p></div></div>
+							<dl class="details" id="security-details"></dl>
+						</div>
+
+						<div class="savebar" id="savebar">
+							<span class="savebar-text" id="savebar-text">All changes saved</span>
+							<button class="btn btn-secondary btn-sm" type="button" id="settings-reset" disabled>Discard</button>
+							<button class="btn btn-primary btn-sm" type="submit" id="settings-save" disabled>Save changes</button>
+						</div>
+					</form>
+				</section>
+			</main>
+		</div>
+	</div>
+
+	<!-- ============ RULE WIZARD ============ -->
+	<dialog class="modal modal-lg" id="wizard" aria-labelledby="wizard-title">
+		<form class="modal-inner" id="wizard-form" novalidate>
+			<header class="modal-head">
+				<div>
+					<h2 id="wizard-title">Create forwarding rule</h2>
+					<p class="card-sub" id="wizard-sub">Copy messages from one group into another</p>
+				</div>
+				<button class="icon-btn" type="button" data-close aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button>
+			</header>
+			<ol class="stepper" id="stepper"></ol>
+			<div class="modal-body" id="wizard-body"></div>
+			<footer class="modal-foot">
+				<span class="muted small" id="wizard-hint"></span>
+				<div class="modal-foot-actions">
+					<button class="btn btn-secondary" type="button" id="wiz-back">Back</button>
+					<button class="btn btn-primary" type="submit" id="wiz-next">Continue</button>
+				</div>
+			</footer>
+		</form>
+	</dialog>
+
+	<!-- ============ ADMINS VIEWER ============ -->
+	<dialog class="modal" id="admins-modal" aria-labelledby="admins-title">
+		<div class="modal-inner">
+			<header class="modal-head">
+				<div><h2 id="admins-title">Administrators</h2><p class="card-sub" id="admins-sub"></p></div>
+				<button class="icon-btn" type="button" data-close aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button>
+			</header>
+			<div class="modal-body" id="admins-body"></div>
+			<footer class="modal-foot">
+				<span class="muted small" id="admins-fetched"></span>
+				<div class="modal-foot-actions">
+					<button class="btn btn-secondary" type="button" id="admins-refresh"><svg class="icon"><use href="#i-refresh"/></svg>Refresh admins</button>
+					<button class="btn btn-primary" type="button" data-close>Done</button>
+				</div>
+			</footer>
+		</div>
+	</dialog>
+
+	<!-- ============ CONFIRM ============ -->
+	<dialog class="modal modal-sm" id="confirm" aria-labelledby="confirm-title">
+		<form class="modal-inner" method="dialog">
+			<div class="modal-body confirm-body">
+				<span class="confirm-icon" id="confirm-icon"><svg class="icon"><use href="#i-alert"/></svg></span>
+				<div><h2 id="confirm-title">Are you sure?</h2><p id="confirm-text" class="muted"></p></div>
+			</div>
+			<footer class="modal-foot">
+				<span></span>
+				<div class="modal-foot-actions">
+					<button class="btn btn-secondary" value="cancel" type="submit">Cancel</button>
+					<button class="btn btn-danger" value="ok" type="submit" id="confirm-ok">Confirm</button>
+				</div>
+			</footer>
+		</form>
+	</dialog>
+
+	<div class="toasts" id="toasts" aria-live="polite"></div>
+	<script src="app.js"></script>
+</body>
+</html>
