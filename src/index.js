@@ -12,6 +12,20 @@ process.on('uncaughtException', (err) => {
 })
 
 async function main() {
+	// Fail closed: the dashboard exposes your groups, activity and the WhatsApp login QR code,
+	// so it must not run without a password unless that is explicitly allowed.
+	if (!config.dashboardPassword && !config.allowNoAuth) {
+		logger.fatal('Refusing to start without a dashboard password. Set DASHBOARD_PASSWORD in .env (or ALLOW_NO_AUTH=true to knowingly run without login on 127.0.0.1).')
+		process.exit(1)
+	}
+	if (!config.dashboardPassword && !['127.0.0.1', 'localhost', '::1'].includes(config.host)) {
+		logger.fatal(`ALLOW_NO_AUTH is only permitted with HOST=127.0.0.1 (HOST is ${config.host}).`)
+		process.exit(1)
+	}
+	if (config.dashboardPassword && config.dashboardPassword.length < 12) {
+		logger.warn('DASHBOARD_PASSWORD is shorter than 12 characters — use a longer, random password.')
+	}
+
 	const instance = createApp({ config, logger, baileysLogger })
 
 	const server = instance.app.listen(config.port, config.host, () => {

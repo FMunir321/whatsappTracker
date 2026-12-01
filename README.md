@@ -56,12 +56,12 @@ Built on [`@innovatorssoft/baileys`](https://www.npmjs.com/package/@innovatorsso
    cd D:\Watracker
    npm install
    ```
-4. **Create your settings file** (optional — the defaults work):
+4. **Create your settings file** (required):
    ```powershell
    Copy-Item .env.example .env
    notepad .env
    ```
-   The dashboard has **no login** unless you set `DASHBOARD_PASSWORD` (only needed if others can reach the dashboard over the network).
+   Set `DASHBOARD_PASSWORD` to a long random password. **The app refuses to start without one**, because the dashboard shows your groups, activity and the WhatsApp login QR code.
 5. **Start the app**:
    ```powershell
    npm start
@@ -171,7 +171,10 @@ The theme toggle (moon/sun) is in the top bar; the sidebar collapses with **Coll
 | `HOST` | `127.0.0.1` | Address the dashboard listens on. `0.0.0.0` makes it reachable from the network |
 | `PORT` | `3000` | Dashboard port |
 | `DASHBOARD_USER` | `admin` | Dashboard login user |
-| `DASHBOARD_PASSWORD` | *(empty)* | Optional dashboard password. Empty = no login. Set one if `HOST` is not `127.0.0.1` |
+| `DASHBOARD_PASSWORD` | *(required)* | Dashboard password. The app will not start without it (unless `ALLOW_NO_AUTH=true` on `127.0.0.1`) |
+| `ALLOW_NO_AUTH` | `false` | Knowingly run with no login; only allowed with `HOST=127.0.0.1` |
+| `ALLOWED_HOSTS` | *(empty)* | Extra host names the dashboard may be opened under (your domain behind a proxy). `localhost` / `127.0.0.1` always work; any other `Host` header is rejected (anti DNS-rebinding) |
+| `WA_FETCH_LATEST_VERSION` | `true` | One anonymous GET of a version number from the WhatsApp library author's GitHub at startup. `false` = no third-party request at all |
 | `TRUST_PROXY` | *(off)* | Set (e.g. `loopback`) when behind nginx/Caddy |
 | `DATA_DIR` | `./data` | SQLite database folder |
 | `AUTH_DIR` | `./data/auth` | WhatsApp session folder (**secret**, never share or commit it) |
@@ -227,7 +230,7 @@ forwarder.example.com {
 }
 ```
 
-Also set `TRUST_PROXY=loopback` in `.env`. (`flush_interval -1` keeps the live log streaming.)
+Also set `TRUST_PROXY=loopback` and `ALLOWED_HOSTS=forwarder.example.com` in `.env` (otherwise the Host check rejects the domain). (`flush_interval -1` keeps the live log streaming.)
 
 **Moving an existing session** to the VPS: stop the app on your PC and copy the whole `data/` folder over. Never run both at the same time.
 

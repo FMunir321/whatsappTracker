@@ -42,6 +42,11 @@ function basicAuth({ user, password, logger }) {
 			const cur = failures.get(ip) || { count: 0, first: now }
 			cur.count++
 			failures.set(ip, cur)
+			// Keep memory bounded if someone sprays requests from many addresses.
+			if (failures.size > 1000) {
+				for (const [k, v] of failures) if (now - v.first > WINDOW_MS) failures.delete(k)
+				if (failures.size > 1000) failures.delete(failures.keys().next().value)
+			}
 			logger.warn({ ip, failures: cur.count }, 'dashboard login failed')
 		}
 		res.set('WWW-Authenticate', 'Basic realm="WhatsApp Forwarder", charset="UTF-8"')
@@ -59,15 +64,59 @@ function requireAjaxHeader(req, res, next) {
 	next()
 }
 
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '::1']
+
+/** Hostname part of a Host header or Origin value ("example.com:3000" -> "example.com", "[::1]:3000" -> "::1"). */
+function hostnameOf(value) {
+	const v = String(value || '').trim().toLowerCase()
+	if (!v) return ''
+	if (v.startsWith('[')) return v.slice(1, v.indexOf(']'))
+	return v.split(':')[0]
+}
+
+/**
+ * Blocks DNS-rebinding and cross-site access to a local dashboard. A malicious web page can make the
+ * browser talk to 127.0.0.1:PORT using its own hostname; only requests whose Host header names this
+ * machine (localhost, the configured HOST, or ALLOWED_HOSTS) are served. For state-changing requests and
+ * the live-event stream a browser-supplied Origin must also match that list.
+ */
+function hostGuard({ host, allowedHosts = [] }) {
+	const allowed = new Set([...LOOPBACK_HOSTS, ...(host && host !== '0.0.0.0' && host !== '::' ? [hostnameOf(host)] : []), ...allowedHosts.map(hostnameOf)].filter(Boolean))
+	return (req, res, next) => {
+		if (!allowed.has(hostnameOf(req.headers.host))) return res.status(403).type('text/plain').send('Forbidden: unrecognised Host header')
+		const origin = req.headers.origin
+		if (origin && origin !== 'null') {
+			let originHost = ''
+			try {
+				originHost = new URL(origin).hostname.replace(/^\[|\]$/g, '').toLowerCase()
+			} catch {
+				/* invalid origin -> rejected below */
+			}
+			if (!allowed.has(originHost)) return res.status(403).type('text/plain').send('Forbidden: cross-origin request')
+		} else if (origin === 'null') {
+			return res.status(403).type('text/plain').send('Forbidden: cross-origin request')
+		}
+		next()
+	}
+}
+
+/** Responses contain personal data (groups, activity, QR code): never let browsers or proxies keep copies. */
+function noStore(req, res, next) {
+	res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' })
+	next()
+}
+
 function securityHeaders(req, res, next) {
 	res.set({
 		'X-Content-Type-Options': 'nosniff',
 		'X-Frame-Options': 'DENY',
 		'Referrer-Policy': 'no-referrer',
 		'Cross-Origin-Opener-Policy': 'same-origin',
+		'Cross-Origin-Resource-Policy': 'same-origin',
+		'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
 		'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 	})
 	next()
 }
 
-module.exports = { basicAuth, requireAjaxHeader, securityHeaders, safeEqual }
+module.exports = { basicAuth, requireAjaxHeader, securityHeaders, hostGuard, noStore, safeEqual }

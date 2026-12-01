@@ -12,13 +12,14 @@ const {
 	DisconnectReason,
 	Browsers,
 	downloadMediaMessage,
-	generateMessageID,
-	isJidBroadcast,
-	isJidNewsletter,
-	isJidStatusBroadcast
+	generateMessageID
 } = require('@innovatorssoft/baileys')
 
 const MAX_BACKOFF_MS = 60_000
+/** If the open connection receives no frame at all for this long it is considered dead and is re-created. */
+const SILENCE_LIMIT_MS = 10 * 60_000
+/** WhatsApp should finish its offline sync (send the "offline" marker) within this time after connecting. */
+const OFFLINE_SYNC_WARN_MS = 45_000
 const SENT_CACHE_LIMIT = 1000
 
 /**
@@ -81,16 +82,26 @@ class WhatsAppService extends EventEmitter {
 		this._setState({ status: this.state.reconnectAttempts ? 'reconnecting' : 'connecting', nextReconnectAt: null })
 
 		try {
-			fs.mkdirSync(this.opts.authDir, { recursive: true })
+			// Session secrets: owner-only on POSIX (Windows ignores the mode; its per-user profile ACLs apply).
+			fs.mkdirSync(this.opts.authDir, { recursive: true, mode: 0o700 })
 			const { state, saveCreds } = await useMultiFileAuthState(this.opts.authDir)
 
+			// The only third-party request this app makes besides WhatsApp itself: an anonymous GET of a
+			// version number from the library author's GitHub. Disable with WA_FETCH_LATEST_VERSION=false.
 			let version
-			try {
-				const latest = await fetchLatestBaileysVersion()
-				version = latest.version
-				this.logger.debug({ version: version.join('.') }, 'using WhatsApp Web version')
-			} catch (err) {
-				this.logger.warn({ err: err.message }, 'could not fetch latest WA Web version, using library default')
+			if (this.opts.fetchLatestVersion !== false) {
+				try {
+					const latest = await fetchLatestBaileysVersion()
+					const v = latest.version
+					if (Array.isArray(v) && v.length === 3 && v.every((n) => Number.isInteger(n) && n >= 0 && n < 1e10)) {
+						version = v
+						this.logger.debug({ version: v.join('.') }, 'using WhatsApp Web version')
+					} else {
+						this.logger.warn('ignoring malformed WA Web version, using library default')
+					}
+				} catch (err) {
+					this.logger.warn({ err: err.message }, 'could not fetch latest WA Web version, using library default')
+				}
 			}
 
 			const settings = this.opts.getSettings()
@@ -106,12 +117,28 @@ class WhatsAppService extends EventEmitter {
 				markOnlineOnConnect: !!settings.markOnlineOnConnect,
 				syncFullHistory: false,
 				generateHighQualityLinkPreview: false,
-				// Never touch statuses, channels or broadcast lists.
-				shouldIgnoreJid: (jid) => !!(isJidBroadcast?.(jid) || isJidStatusBroadcast?.(jid) || isJidNewsletter?.(jid)),
+				// IMPORTANT: do NOT use shouldIgnoreJid for statuses / broadcasts / channels. The library answers every
+				// "ignored" message with a negative acknowledgement (NACK); WhatsApp treats a NACK for a status update as a
+				// protocol error, kills the stream (code 500 "Stream Errored (ack)"), then re-delivers the same status on the
+				// next connection -> endless reconnect loop (every ~50 min) and a session whose offline sync never completes,
+				// so new group messages stop arriving. Statuses are dropped in the processor instead (it only handles groups).
+				keepAliveIntervalMs: 25_000,
 				cachedGroupMetadata: async (jid) => this.opts.getGroupMetadata(jid),
 				getMessage: async (key) => this.sentCache.get(key.id)
 			})
 			this.sock = sock
+
+			// Liveness: any frame from WhatsApp counts as traffic. A socket that says "open" but hears nothing is a
+			// zombie (no close event ever fires), so the watchdog tears it down and reconnects.
+			this.lastFrameAt = Date.now()
+			this.offlineSyncDone = false
+			sock.ws.on('frame', () => {
+				if (sock === this.sock) this.lastFrameAt = Date.now()
+			})
+			sock.ev.on('connection.update', (u) => {
+				if (sock === this.sock && u.receivedPendingNotifications) this.offlineSyncDone = true
+			})
+			this._startWatchdog(sock)
 
 			sock.ev.on('creds.update', async () => {
 				try {
@@ -135,6 +162,30 @@ class WhatsAppService extends EventEmitter {
 			this._setState({ status: 'error', lastDisconnect: { at: Date.now(), code: null, reason: err.message } })
 			this._scheduleReconnect()
 		}
+	}
+
+	_startWatchdog(sock) {
+		clearInterval(this.watchdog)
+		let warnedSync = false
+		this.watchdog = setInterval(() => {
+			if (sock !== this.sock) return clearInterval(this.watchdog)
+			if (this.state.status !== 'open') return
+			const openFor = Date.now() - (this.state.connectedAt || Date.now())
+			if (!this.offlineSyncDone && openFor > OFFLINE_SYNC_WARN_MS && !warnedSync) {
+				warnedSync = true
+				this.logger.warn({ openForSec: Math.round(openFor / 1000) }, 'WhatsApp has not finished the offline sync — new messages may be delayed')
+			}
+			const silent = Date.now() - this.lastFrameAt
+			if (silent > SILENCE_LIMIT_MS) {
+				this.logger.warn({ silentSec: Math.round(silent / 1000) }, 'no data from WhatsApp for too long — recreating the connection')
+				try {
+					sock.end(new Error('watchdog: connection silent'))
+				} catch {
+					/* ignore */
+				}
+			}
+		}, 30_000)
+		this.watchdog.unref?.()
 	}
 
 	async _onConnectionUpdate(sock, update) {
@@ -162,6 +213,7 @@ class WhatsAppService extends EventEmitter {
 			const code = lastDisconnect?.error?.output?.statusCode ?? null
 			const reason = lastDisconnect?.error?.message || 'connection closed'
 			this.sock = null
+			clearInterval(this.watchdog)
 			this._setState({ qr: null, lastDisconnect: { at: Date.now(), code, reason } })
 			this.emit('close', { code, reason })
 
@@ -219,6 +271,7 @@ class WhatsAppService extends EventEmitter {
 	async stop() {
 		this.stopping = true
 		clearTimeout(this.reconnectTimer)
+		clearInterval(this.watchdog)
 		this.reconnectTimer = null
 		const sock = this.sock
 		this.sock = null

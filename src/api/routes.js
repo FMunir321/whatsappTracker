@@ -288,7 +288,8 @@ function createApiRouter({ app: ctx }) {
 	r.use((err, req, res, next) => {
 		const status = err.status || err.statusCode || (err.code === 'WA_NOT_CONNECTED' ? 409 : 500)
 		if (status >= 500) ctx.logger.error({ err: err.message, path: req.path }, 'API error')
-		res.status(status).json({ error: status >= 500 ? `Internal error: ${err.message}` : err.message })
+		// Internals stay in the server log; clients only get a generic message for 5xx.
+		res.status(status).json({ error: status >= 500 ? 'Internal error (see server log)' : err.message })
 	})
 
 	return r

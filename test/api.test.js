@@ -215,3 +215,38 @@ test('log filters: multiple events and by rule', async () => {
 	const bySender = await (await req('/api/logs?search=alice')).json()
 	assert.ok(bySender.some((l) => l.senderName === 'Alice'))
 })
+
+// ---------- DNS-rebinding / cross-origin protection ----------
+const http = require('http')
+const rawGet = (p, headers = {}) =>
+	new Promise((resolve, reject) => {
+		const u = new URL(base)
+		const r = http.request({ host: u.hostname, port: u.port, path: p, method: 'GET', headers: { Authorization: auth, ...headers } }, (res) => {
+			res.resume()
+			res.on('end', () => resolve(res))
+		})
+		r.on('error', reject)
+		r.end()
+	})
+
+test('requests with a foreign Host header (DNS rebinding) are rejected, even with valid credentials', async () => {
+	assert.equal((await rawGet('/api/rules', { Host: 'evil.example.com' })).statusCode, 403)
+	assert.equal((await rawGet('/api/status', { Host: 'evil.example.com:3000' })).statusCode, 403)
+	assert.equal((await rawGet('/healthz', { Host: 'evil.example.com' })).statusCode, 403)
+	assert.equal((await rawGet('/api/rules', { Host: 'localhost:3000' })).statusCode, 200)
+	assert.equal((await rawGet('/api/rules', { Host: '127.0.0.1:3000' })).statusCode, 200)
+})
+
+test('cross-origin requests are rejected; same-origin and origin-less requests work', async () => {
+	assert.equal((await rawGet('/api/rules', { Origin: 'https://evil.example.com' })).statusCode, 403)
+	assert.equal((await rawGet('/api/rules', { Origin: 'null' })).statusCode, 403)
+	assert.equal((await rawGet('/api/rules', { Origin: 'http://localhost:3000' })).statusCode, 200)
+	assert.equal((await rawGet('/api/rules')).statusCode, 200)
+})
+
+test('API responses are not cacheable and carry hardening headers', async () => {
+	const res = await rawGet('/api/rules')
+	assert.equal(res.headers['cache-control'], 'no-store')
+	assert.equal(res.headers['cross-origin-resource-policy'], 'same-origin')
+	assert.match(res.headers['permissions-policy'], /camera=\(\)/)
+})

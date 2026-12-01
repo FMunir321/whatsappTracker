@@ -11,7 +11,7 @@ const { ActivityLog } = require('./services/activity')
 const { selectionIds } = require('./services/admins')
 const { EventHub } = require('./api/events')
 const { createApiRouter } = require('./api/routes')
-const { basicAuth, requireAjaxHeader, securityHeaders } = require('./api/security')
+const { basicAuth, requireAjaxHeader, securityHeaders, hostGuard, noStore } = require('./api/security')
 const { setLogLevel } = require('./logger')
 
 /**
@@ -37,6 +37,7 @@ function createApp({ config, logger, baileysLogger, dbFile }) {
 	let groups
 	const wa = new WhatsAppService({
 		authDir: config.authDir,
+		fetchLatestVersion: config.fetchLatestWaVersion !== false,
 		browserName: config.browserName,
 		logger,
 		baileysLogger,
@@ -109,13 +110,15 @@ function createApp({ config, logger, baileysLogger, dbFile }) {
 	const app = express()
 	app.disable('x-powered-by')
 	if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY)
+	// First line of defence: reject DNS-rebinding / cross-site requests before anything (even auth) runs.
+	app.use(hostGuard({ host: config.host, allowedHosts: config.allowedHosts }))
 	app.use(securityHeaders)
 	app.get('/healthz', (req, res) => res.json({ ok: true, whatsapp: wa.getState().status }))
 	if (config.dashboardPassword) {
 		app.use(basicAuth({ user: config.dashboardUser, password: config.dashboardPassword, logger }))
 	}
 	app.use(requireAjaxHeader)
-	app.use('/api', createApiRouter({ app: ctx }))
+	app.use('/api', noStore, createApiRouter({ app: ctx }))
 	app.use(express.static(path.join(config.root, 'public'), { index: 'index.html', maxAge: 0 }))
 
 	// ---------- housekeeping ----------
