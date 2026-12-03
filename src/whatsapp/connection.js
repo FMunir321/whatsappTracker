@@ -4,6 +4,8 @@ const fs = require('fs')
 const path = require('path')
 const { EventEmitter } = require('events')
 const QRCode = require('qrcode')
+// Must run before the library is loaded (see patchBaileys.js for why).
+require('./patchBaileys').patchBaileys(require('../logger').logger)
 const {
 	default: makeWASocket,
 	useMultiFileAuthState,
@@ -12,7 +14,10 @@ const {
 	DisconnectReason,
 	Browsers,
 	downloadMediaMessage,
-	generateMessageID
+	generateMessageID,
+	isJidBroadcast,
+	isJidNewsletter,
+	isJidStatusBroadcast
 } = require('@innovatorssoft/baileys')
 
 const MAX_BACKOFF_MS = 60_000
@@ -117,11 +122,9 @@ class WhatsAppService extends EventEmitter {
 				markOnlineOnConnect: !!settings.markOnlineOnConnect,
 				syncFullHistory: false,
 				generateHighQualityLinkPreview: false,
-				// IMPORTANT: do NOT use shouldIgnoreJid for statuses / broadcasts / channels. The library answers every
-				// "ignored" message with a negative acknowledgement (NACK); WhatsApp treats a NACK for a status update as a
-				// protocol error, kills the stream (code 500 "Stream Errored (ack)"), then re-delivers the same status on the
-				// next connection -> endless reconnect loop (every ~50 min) and a session whose offline sync never completes,
-				// so new group messages stop arriving. Statuses are dropped in the processor instead (it only handles groups).
+				// Never touch statuses, channels or broadcast lists. (The library used to NACK these, which made WhatsApp
+				// drop the connection every ~50 min — fixed by patchBaileys.js, which makes it acknowledge them normally.)
+				shouldIgnoreJid: (jid) => !!(isJidBroadcast?.(jid) || isJidStatusBroadcast?.(jid) || isJidNewsletter?.(jid)),
 				keepAliveIntervalMs: 25_000,
 				cachedGroupMetadata: async (jid) => this.opts.getGroupMetadata(jid),
 				getMessage: async (key) => this.sentCache.get(key.id)
