@@ -170,3 +170,26 @@ test('paused forwarding skips messages', async () => {
 	await t.drain()
 	assert.equal(t.wa.sent.length, 0)
 })
+
+test('undecryptable messages from a source group are recorded, not silently dropped', async () => {
+	const t = setup()
+	t.addRule()
+	const stub = makeMsg(undefined, { messageStubType: 2, messageStubParameters: ['No session found to decrypt message'] })
+	t.wa.emit('messages', { type: 'notify', messages: [stub] })
+	await t.drain()
+	assert.equal(t.wa.sent.length, 0)
+	const log = t.db.listLogs({ limit: 10 }).find((l) => l.event === 'failed')
+	assert.ok(log, 'a failed entry was written')
+	assert.match(log.detail, /Could not decrypt/)
+})
+
+test('a late offline ("append") message that is too old is logged as skipped', async () => {
+	const t = setup({ maxMessageAgeMinutes: 60 })
+	t.addRule()
+	const old = makeMsg({ conversation: 'late' }, { messageTimestamp: Math.floor(Date.now() / 1000) - 3 * 3600 })
+	t.wa.emit('messages', { type: 'append', messages: [old] })
+	await t.drain()
+	assert.equal(t.wa.sent.length, 0)
+	const log = t.db.listLogs({ limit: 10 }).find((l) => l.event === 'skipped')
+	assert.ok(log && /180 min old/.test(log.detail))
+})

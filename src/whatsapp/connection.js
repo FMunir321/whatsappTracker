@@ -141,6 +141,14 @@ class WhatsAppService extends EventEmitter {
 			sock.ev.on('connection.update', (u) => {
 				if (sock === this.sock && u.receivedPendingNotifications) this.offlineSyncDone = true
 			})
+			// Diagnostics: what WhatsApp says about the offline queue, and what actually arrives.
+			this.traffic = { notify: 0, append: 0, other: 0, since: Date.now() }
+			sock.ws.on('CB:ib,,offline_preview', (n) => {
+				if (sock === this.sock) this.logger.info({ counts: n?.content?.[0]?.attrs }, 'WhatsApp offline queue preview')
+			})
+			sock.ws.on('CB:ib,,offline', (n) => {
+				if (sock === this.sock) this.logger.info({ count: n?.content?.[0]?.attrs?.count }, 'WhatsApp offline sync complete')
+			})
 			this._startWatchdog(sock)
 
 			sock.ev.on('creds.update', async () => {
@@ -152,7 +160,10 @@ class WhatsAppService extends EventEmitter {
 			})
 			sock.ev.on('connection.update', (update) => this._onConnectionUpdate(sock, update))
 			sock.ev.on('messages.upsert', (event) => {
-				if (sock === this.sock) this.emit('messages', event)
+				if (sock !== this.sock) return
+				const k = event?.type === 'notify' || event?.type === 'append' ? event.type : 'other'
+				this.traffic[k] += event?.messages?.length || 0
+				this.emit('messages', event)
 			})
 			sock.ev.on('groups.upsert', (groups) => sock === this.sock && this.emit('groups.upsert', groups))
 			sock.ev.on('groups.update', (updates) => sock === this.sock && this.emit('groups.update', updates))
@@ -177,6 +188,14 @@ class WhatsAppService extends EventEmitter {
 			if (!this.offlineSyncDone && openFor > OFFLINE_SYNC_WARN_MS && !warnedSync) {
 				warnedSync = true
 				this.logger.warn({ openForSec: Math.round(openFor / 1000) }, 'WhatsApp has not finished the offline sync — new messages may be delayed')
+			}
+			if (Date.now() - this.traffic.since >= 30 * 60_000) {
+				// Half-hourly heartbeat: proves the connection is alive and whether any messages are arriving at all.
+				this.logger.info(
+					{ messagesNotify: this.traffic.notify, messagesAppend: this.traffic.append, silentSec: Math.round((Date.now() - this.lastFrameAt) / 1000), offlineSyncDone: this.offlineSyncDone },
+					'WhatsApp heartbeat (messages received in the last 30 min, all chats)'
+				)
+				this.traffic = { notify: 0, append: 0, other: 0, since: Date.now() }
 			}
 			const silent = Date.now() - this.lastFrameAt
 			if (silent > SILENCE_LIMIT_MS) {

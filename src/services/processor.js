@@ -97,6 +97,20 @@ class MessageProcessor {
 		if (this.db.isOwnSent(id)) return
 
 		const info = describeMessage(msg)
+		// A message we could not decrypt arrives as an empty "ciphertext" placeholder. Dropping it silently made lost
+		// messages invisible, so record it: this is what a broken encryption session with a sender/group looks like.
+		if (info.kind === 'empty' && (msg.messageStubType === 2 || msg.messageStubType === 'CIPHERTEXT')) {
+			this.activity.add({
+				sourceJid: jid,
+				sourceName: this.groups.getName(jid),
+				messageId: id,
+				messageType: 'undecryptable',
+				level: 'warn',
+				event: 'failed',
+				detail: `Could not decrypt this message (${String(msg.messageStubParameters?.[0] || 'unknown reason').slice(0, 120)}) — not forwarded`
+			})
+			return
+		}
 		if (info.kind === 'ignored' || info.kind === 'empty') return
 
 		const settings = this.getSettings()
@@ -110,10 +124,12 @@ class MessageProcessor {
 		const maxAgeMs = (settings.maxMessageAgeMinutes || 0) * 60_000
 		const ageMs = Date.now() - messageTimestampMs(msg)
 		if (maxAgeMs > 0 && ageMs > maxAgeMs) {
-			// History sync ("append") is skipped silently; an old "notify" backlog is worth one log line.
-			if (upsertType === 'notify') {
-				this.activity.add({ ...base, event: 'skipped', detail: `Message is older than ${settings.maxMessageAgeMinutes} min (offline backlog) — not forwarded` })
-			}
+			// Always record it: a message delivered late (WhatsApp held it back) must not vanish without a trace.
+			this.activity.add({
+				...base,
+				event: 'skipped',
+				detail: `Message is ${Math.round(ageMs / 60_000)} min old (limit ${settings.maxMessageAgeMinutes} min, delivered as "${upsertType || 'unknown'}") — not forwarded`
+			})
 			return
 		}
 
