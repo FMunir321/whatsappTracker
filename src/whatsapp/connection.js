@@ -25,6 +25,10 @@ const MAX_BACKOFF_MS = 60_000
 const SILENCE_LIMIT_MS = 10 * 60_000
 /** WhatsApp should finish its offline sync (send the "offline" marker) within this time after connecting. */
 const OFFLINE_SYNC_WARN_MS = 45_000
+/** Offline queue paging: batch size (same as the library's first request), stall retry, and an upper bound. */
+const OFFLINE_BATCH_SIZE = 100
+const OFFLINE_STALL_MS = 15_000
+const OFFLINE_MAX_BATCHES = 200
 const SENT_CACHE_LIMIT = 1000
 
 /**
@@ -144,11 +148,23 @@ class WhatsAppService extends EventEmitter {
 			// Diagnostics: what WhatsApp says about the offline queue, and what actually arrives.
 			this.traffic = { notify: 0, append: 0, other: 0, since: Date.now() }
 			sock.ws.on('CB:ib,,offline_preview', (n) => {
-				if (sock === this.sock) this.logger.info({ counts: n?.content?.[0]?.attrs }, 'WhatsApp offline queue preview')
+				if (sock !== this.sock) return
+				this.logger.info({ counts: n?.content?.[0]?.attrs }, 'WhatsApp offline queue preview')
+				// The library itself requests the first batch of OFFLINE_BATCH_SIZE right now.
+				this._offlinePump = { active: true, received: 0, requested: OFFLINE_BATCH_SIZE, lastItemAt: Date.now(), lastRequestAt: Date.now(), batches: 1 }
 			})
 			sock.ws.on('CB:ib,,offline', (n) => {
-				if (sock === this.sock) this.logger.info({ count: n?.content?.[0]?.attrs?.count }, 'WhatsApp offline sync complete')
+				if (sock !== this.sock) return
+				if (this._offlinePump) this._offlinePump.active = false
+				this.logger.info({ count: n?.content?.[0]?.attrs?.count, batches: this._offlinePump?.batches }, 'WhatsApp offline sync complete')
 			})
+			// Offline queue paging. WhatsApp delivers queued items (messages, receipts, statuses) only in batches the client
+			// asks for. The library asks for ONE batch of 100 and never for the next, so when more than 100 items are
+			// waiting, the sync never finishes and every new group message is queued behind it — the logs show exactly
+			// that: queue of 99 -> sync completes; queue of 189 -> never completes, 0 messages received for hours while
+			// the queued group messages grow (4, 10, 38, 105). Ask for the next batch whenever the previous one has arrived.
+			this._offlinePump = null
+			sock.ws.on('frame', (node) => this._onOfflineFrame(sock, node))
 			this._startWatchdog(sock)
 
 			sock.ev.on('creds.update', async () => {
@@ -178,11 +194,44 @@ class WhatsAppService extends EventEmitter {
 		}
 	}
 
+	/** Counts queued (offline) stanzas and asks for the next batch once the requested one has fully arrived. */
+	_onOfflineFrame(sock, node) {
+		const pump = this._offlinePump
+		if (sock !== this.sock || !pump?.active || !node?.attrs?.offline || node.tag === 'ib') return
+		pump.received++
+		pump.lastItemAt = Date.now()
+		if (pump.received >= pump.requested) this._requestOfflineBatch(sock, 'previous batch received')
+	}
+
+	/** Asks WhatsApp for the next batch of the offline queue (see the offline paging comment in start()). */
+	_requestOfflineBatch(sock, reason) {
+		const pump = this._offlinePump
+		if (!pump?.active || sock !== this.sock) return
+		if (pump.batches >= OFFLINE_MAX_BATCHES) {
+			pump.active = false
+			this.logger.warn({ batches: pump.batches }, 'offline queue still not finished after many batches — giving up paging')
+			return
+		}
+		pump.requested = pump.received + OFFLINE_BATCH_SIZE
+		pump.lastRequestAt = Date.now()
+		pump.batches++
+		this.logger.info({ received: pump.received, batch: pump.batches, reason }, 'requesting next batch of the WhatsApp offline queue')
+		Promise.resolve()
+			.then(() => sock.sendNode({ tag: 'ib', attrs: {}, content: [{ tag: 'offline_batch', attrs: { count: String(OFFLINE_BATCH_SIZE) } }] }))
+			.catch((err) => this.logger.warn({ err: err.message }, 'could not request the next offline batch'))
+	}
+
 	_startWatchdog(sock) {
 		clearInterval(this.watchdog)
 		let warnedSync = false
 		this.watchdog = setInterval(() => {
 			if (sock !== this.sock) return clearInterval(this.watchdog)
+			// Safety net for offline paging: if the queue went quiet without the "offline" marker (e.g. the server sent
+			// fewer items than asked for), ask again.
+			const pump = this._offlinePump
+			if (pump?.active && Date.now() - pump.lastItemAt > OFFLINE_STALL_MS && Date.now() - pump.lastRequestAt > OFFLINE_STALL_MS) {
+				this._requestOfflineBatch(sock, 'queue stalled')
+			}
 			if (this.state.status !== 'open') return
 			const openFor = Date.now() - (this.state.connectedAt || Date.now())
 			if (!this.offlineSyncDone && openFor > OFFLINE_SYNC_WARN_MS && !warnedSync) {
